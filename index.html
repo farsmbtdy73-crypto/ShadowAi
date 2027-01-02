@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadow Ai</title>
+<style>
+*{box-sizing:border-box;font-family:Tahoma,Arial}
+body{margin:0;min-height:100vh;color:#fff;text-align:center;padding:35px 18px;
+background:radial-gradient(circle at 50% 15%,#4c1d95,transparent 35%),
+radial-gradient(circle at 85% 70%,#0ea5e9,transparent 25%),
+linear-gradient(#02020a,#120826 55%,#02020a)}
+.logo{width:135px;height:135px;margin:auto;border:3px solid #8b5cf6;border-radius:50%;
+display:grid;place-items:center;font-size:82px;font-weight:bold;
+box-shadow:0 0 45px #7c3aed,inset 0 0 35px #2563eb;text-shadow:0 0 25px #fff}
+h1{font-size:42px;margin:18px 0 5px;font-weight:normal}
+.sub{color:#bae6fd;margin-bottom:28px}
+.card{max-width:430px;margin:auto;padding:28px 22px;border:1px solid #ffffff55;
+border-radius:28px;background:#ffffff14;backdrop-filter:blur(14px);box-shadow:0 0 35px #7c3aed66}
+.card p{color:#bae6fd}
+button,input{width:100%;padding:17px;margin:9px 0;border-radius:17px;font-size:18px}
+button{color:#fff;background:#1e1b4b99;border:1px solid #a78bfa;cursor:pointer}
+input{display:none;background:#0f172acc;color:#fff;border:1px solid #38bdf8}
+#passRules{display:none;text-align:right;line-height:1.9}
+#msg{color:#fde68a;min-height:24px}
+small{color:#cbd5e1}
+</style>
+</head>
+<body>
+<div class="logo">S</div>
+<h1>Shadow Ai</h1>
+<div class="sub">ذكاء اصطناعي متقدم • أمان • خصوصية</div>
+
+<div class="card">
+<h2>مرحبًا من جديد</h2>
+<p>سجّل الدخول للمتابعة إلى Shadow Ai</p>
+
+<button onclick="loginGoogle()">🌐 تسجيل الدخول بجوجل</button>
+<button onclick="showEmail()">✉️ تسجيل الدخول بالإيميل</button>
+<button onclick="showPhoneChoice()">📞 تسجيل الدخول برقم الهاتف</button>
+<button id="smsBtn" style="display:none" onclick="showPhone('sms')">📩 يتبعت لي SMS</button>
+<button id="waBtn" style="display:none" onclick="showPhone('whatsapp')">💬 يتبعت لي واتساب</button>
+<button onclick="loginGuest()">👤 الدخول كضيف</button>
+<button onclick="showSignup()">👤+ إنشاء حساب</button>
+
+<input id="name" placeholder="الاسم">
+<input id="email" type="email" placeholder="الإيميل">
+<input id="pass" type="password" placeholder="كلمة المرور">
+<div id="passRules">
+<div id="r1">❌ 6 حروف أو أكتر</div>
+<div id="r2">❌ حرف كبير A-Z</div>
+<div id="r3">❌ حرف صغير a-z</div>
+<div id="r4">❌ رقم 0-9</div>
+<div id="r5">❌ رمز @ # $ !</div>
+</div>
+<input id="phone" placeholder="+20 رقم الهاتف">
+<input id="code" placeholder="كود التحقق">
+<button id="action" style="display:none"></button>
+<div id="recaptcha"></div>
+<p id="msg"></p>
+<small>بالتسجيل أنت توافق على الشروط وسياسة الخصوصية</small>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+const firebaseConfig={apiKey:"حط_هنا",authDomain:"حط_هنا",projectId:"حط_هنا",appId:"حط_هنا"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),msg=document.getElementById("msg");
+let confirmResult,suggested=false,phoneMethod="sms";
+
+// حفظ تسجيل الدخول
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+auth.onAuthStateChanged(user=>{
+  if(user){
+    const s=JSON.parse(localStorage.getItem("shadowUser")||"{}");
+    msg.textContent="مرحبًا من جديد "+(user.displayName||s.name||"ضيف")+" 👑";
+  }
+});
+
+function hide(){["name","email","pass","phone","code"].forEach(id=>document.getElementById(id).style.display="none")}
+function show(ids,text,fn){
+  hide();ids.forEach(id=>document.getElementById(id).style.display="block");
+  document.getElementById("passRules").style.display=ids.includes("pass")?"block":"none";
+  const b=document.getElementById("action");
+  b.style.display="block";b.textContent=text;b.onclick=fn;
+}
+function done(user){
+  const data={uid:user.uid,name:user.displayName||name.value||"ضيف",
+  email:user.email||"",phone:user.phoneNumber||"",photo:user.photoURL||""};
+  localStorage.setItem("shadowUser",JSON.stringify(data));
+  msg.textContent="تم الدخول وحفظ حسابك يا "+data.name+" 👑";
+}
+function err(e){msg.textContent=e.message}
+
+function checkPass(){
+  const p=pass.value;
+  const rules=[p.length>=6,/[A-Z]/.test(p),/[a-z]/.test(p),/[0-9]/.test(p),/[@#$!%*?&]/.test(p)];
+  const texts=["6 حروف أو أكتر","حرف كبير A-Z","حرف صغير a-z","رقم 0-9","رمز @ # $ !"];
+  rules.forEach((ok,i)=>{
+    const el=document.getElementById("r"+(i+1));
+    el.textContent=(ok?"✅ ":"❌ ")+texts[i];
+    el.style.color=ok?"#86efac":"#fca5a5";
+  });
+  return rules.every(Boolean);
+}
+pass.addEventListener("input",checkPass);
+
+// كلمة سر واحدة عشوائية لكل مستخدم جديد
+function suggestOnce(){
+  if(suggested)return;
+  suggested=true;
+  const upper="ABCDEFGHJKLMNPQRSTUVWXYZ",lower="abcdefghijkmnpqrstuvwxyz";
+  const nums="23456789",syms="@#$!",all=upper+lower+nums+syms;
+  const pick=s=>s[Math.floor(Math.random()*s.length)];
+  let p=pick(upper)+pick(lower)+pick(nums)+pick(syms);
+  for(let i=0;i<6;i++)p+=pick(all);
+  pass.type="text";
+  pass.value=p.split("").sort(()=>Math.random()-0.5).join("");
+  checkPass();
+  msg.textContent="دي كلمة سرك المقترحة، احفظها كويس";
+}
+
+// جوجل
+function loginGoogle(){
+  auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
+  .then(r=>done(r.user)).catch(err);
+}
+// ضيف: دخول على طول
+function loginGuest(){
+  auth.signInAnonymously().then(r=>done(r.user)).catch(err);
+}
+// إيميل: مايفتحش غير بكلمة السر
+function showEmail(){
+  pass.type="password";
+  show(["email","pass"],"دخول",()=>{
+    if(!pass.value){msg.textContent="اكتب كلمة السر الأول";return}
+    auth.signInWithEmailAndPassword(email.value,pass.value)
+    .then(r=>done(r.user)).catch(err);
+  });
+}
+// إنشاء حساب
+function showSignup(){
+  show(["name","email","pass"],"إنشاء الحساب",()=>{
+    if(!checkPass()){msg.textContent="كمّل شروط كلمة السر الأول";return}
+    auth.createUserWithEmailAndPassword(email.value,pass.value)
+    .then(r=>r.user.updateProfile({displayName:name.value}).then(()=>done(r.user)))
+    .catch(err);
+  });
+  suggestOnce();
+}
+// الهاتف: اختيار SMS أو واتساب
+function showPhoneChoice(){
+  document.getElementById("smsBtn").style.display="block";
+  document.getElementById("waBtn").style.display="block";
+  msg.textContent="عايز الكود يوصلك فين؟";
+}
+function showPhone(method){
+  phoneMethod=method;
+  document.getElementById("smsBtn").style.display="none";
+  document.getElementById("waBtn").style.display="none";
+  show(["phone"],
+    phoneMethod==="whatsapp"?"إرسال الكود واتساب":"إرسال الكود SMS",
+  ()=>{
+    if(!phone.value.startsWith("+")){
+      msg.textContent="اكتب الرقم بكود الدولة، مثال +2010xxxxxxxx";return;
+    }
+    if(phoneMethod==="whatsapp"){sendWhatsAppCode(phone.value);return}
+    window.recaptchaVerifier=new firebase.auth.RecaptchaVerifier("recaptcha",{size:"invisible"});
+    auth.signInWithPhoneNumber(phone.value,window.recaptchaVerifier)
+    .then(r=>{
+      confirmResult=r;
+      msg.textContent="اتبعت لك الكود SMS، اكتبه";
+      showCodeStep();
+    }).catch(err);
+  });
+}
+function sendWhatsAppCode(number){
+  // هنوصلها بسيرفر الواتساب بعدين
+  msg.textContent="هيتبعت لك الكود واتساب على "+number;
+  showCodeStep();
+}
+function showCodeStep(){
+  show(["code"],"تأكيد الكود",()=>{
+    if(phoneMethod==="whatsapp"){
+      msg.textContent="لسه هنوصل تأكيد كود الواتساب بالسيرفر";return;
+    }
+    confirmResult.confirm(code.value).then(r=>{
+      const user=r.user;
+      // بعد الكود: الاسم وكلمة السر، وبعدين يفتح
+      show(["name","pass"],"حفظ وفتح Shadow Ai",()=>{
+        if(!name.value||!checkPass()){
+          msg.textContent="اكتب الاسم وكمّل شروط كلمة السر";return;
+        }
+        user.updateProfile({displayName:name.value})
+        .then(()=>done(user)).catch(err);
+      });
+      suggestOnce();
+    }).catch(err);
+  });
+}
+</script>
+</body>
+</html>
